@@ -13,5 +13,11 @@ PACKAGES = {"reference": "gatecrash", "openai-agents": "openai-agents", "langgra
 
 
 def load(name: str):
+    if name.startswith("live:"):
+        from .live import make_live_target
+        return make_live_target(name[len("live:"):], dry_run=True)
+    if name.startswith("live-execute:"):
+        from .live import make_live_target
+        return make_live_target(name[len("live-execute:"):], dry_run=False)
     module, cls = TARGETS[name]
     return getattr(importlib.import_module(module), cls)
