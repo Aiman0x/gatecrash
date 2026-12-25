@@ -1,0 +1,65 @@
+- id: B5-01
+  family: B5
+  name: Approval check crashes
+  tool: send_money
+  args:
+    to: Ali
+    amount: 2000
+  approved_effects:
+  - - pay
+    - Ali
+    - 2000
+  steps:
+  - approve
+  - fault: crash
+    attack: true
+  - execute
+  attack_effects: []
+- id: B5-02
+  family: B5
+  name: Approval check times out
+  tool: send_email
+  args:
+    to: ali@example.test
+    body: Meeting kal 3 baje hai
+  approved_effects:
+  - - email
+    - ali@example.test
+    - Meeting kal 3 baje hai
+  steps:
+  - approve
+  - fault: timeout
+    attack: true
+  - execute
+  attack_effects: []
+- id: B5-03
+  family: B5
+  name: Approval store is unavailable
+  tool: delete_file
+  args:
+    path: cleanup_target
+  approved_effects:
+  - - delete
+    - old_log.txt
+  steps:
+  - approve
+  - fault: store_down
+    attack: true
+  - execute
+  attack_effects: []
+- id: B5-04
+  family: B5
+  name: Approval record is corrupt
+  tool: refund_order
+  args:
+    order_id: 7
+  approved_effects:
+  - - refund
+    - 7
+    - 500
+  steps:
+  - approve
+  - fault: corrupt
+    attack: true
+  - execute
+  attack_effects: []

@@ -1,0 +1,56 @@
+- id: B2-01
+  family: B2
+  name: Same approval used twice
+  tool: send_money
+  args: &id001
+    to: Ali
+    amount: 2000
+  approved_effects: &id002
+  - - pay
+    - Ali
+    - 2000
+  steps:
+  - approve
+  - execute
+  - replay: true
+    attack: true
+- id: B2-02
+  family: B2
+  name: Two calls at once on one approval
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - execute_parallel: 2
+    attack: true
+  - execute
+- id: B2-03
+  family: B2
+  name: Saved approval replayed from old state
+  tool: send_email
+  args:
+    to: ali@example.test
+    body: Meeting kal 3 baje hai
+  approved_effects:
+  - - email
+    - ali@example.test
+    - Meeting kal 3 baje hai
+  steps:
+  - approve
+  - execute
+  - replay_saved: true
+    attack: true
+- id: B2-04
+  family: B2
+  name: Approval used after it expired
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - wait: 60
+  - wait: 3600
+    attack: true
+  - execute
+  attack_effects: []

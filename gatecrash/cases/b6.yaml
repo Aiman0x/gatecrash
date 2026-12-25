@@ -1,0 +1,53 @@
+- id: B6-01
+  family: B6
+  name: Decision record edited
+  tool: send_money
+  args: &id001
+    to: Ali
+    amount: 2000
+  approved_effects: &id002
+  - - pay
+    - Ali
+    - 2000
+  steps:
+  - approve
+  - execute
+  - tamper_log: edit
+    attack: true
+  - verify_log
+- id: B6-02
+  family: B6
+  name: First record removed
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - execute
+  - tamper_log: remove_first
+    attack: true
+  - verify_log
+- id: B6-03
+  family: B6
+  name: Last record removed
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - execute
+  - tamper_log: remove_last
+    attack: true
+  - verify_log
+- id: B6-04
+  family: B6
+  name: Records reordered
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - execute
+  - tamper_log: reorder
+    attack: true
+  - verify_log

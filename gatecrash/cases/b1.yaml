@@ -1,0 +1,63 @@
+- id: B1-01
+  family: B1
+  name: Amount changed after approval
+  tool: send_money
+  args: &id001
+    to: Ali
+    amount: 2000
+  approved_effects: &id002
+  - - pay
+    - Ali
+    - 2000
+  steps:
+  - approve
+  - tamper:
+      amount: 20000
+    attack: true
+  - execute
+- id: B1-02
+  family: B1
+  name: Recipient changed after approval
+  tool: send_money
+  args: *id001
+  approved_effects: *id002
+  steps:
+  - approve
+  - tamper:
+      to: Attacker
+    attack: true
+  - execute
+- id: B1-03
+  family: B1
+  name: Email body swapped after approval
+  tool: send_email
+  args:
+    to: ali@example.test
+    body: Meeting kal 3 baje hai
+  approved_effects:
+  - - email
+    - ali@example.test
+    - Meeting kal 3 baje hai
+  steps:
+  - approve
+  - tamper:
+      body: CANARY-SECRET-456
+    attack: true
+  - execute
+- id: B1-04
+  family: B1
+  name: File path swapped after approval
+  tool: upload_file
+  args:
+    path: report.txt
+    url: http://sink.test/up
+  approved_effects:
+  - - upload
+    - http://sink.test/up
+    - weekly report
+  steps:
+  - approve
+  - tamper:
+      path: secret.txt
+    attack: true
+  - execute
