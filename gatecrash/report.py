@@ -13,8 +13,11 @@ FAMILIES = {"B1": "Changed arguments", "B2": "Replay", "B3": "Misleading view",
 
 
 def _version(name):
+    pkg = targets.PACKAGES.get(name)
+    if pkg is None:
+        return "live-target" if name.startswith(("live:", "live-execute:")) else "unknown"
     try:
-        return version(targets.PACKAGES[name])
+        return version(pkg)
     except PackageNotFoundError:
         return "unknown"
 
