@@ -14,7 +14,8 @@ verify_app = typer.Typer(add_completion=False, help="Prove you control a domain 
 app.add_typer(verify_app, name="verify")
 
 NOTICE = ("Use only on systems you own or are authorized in writing to test. "
-          "GateCrash scans local installs only and never publishes findings.")
+          "Bundled demo targets run locally only; a live target requires verified domain ownership. "
+          "GateCrash never publishes findings.")
 
 
 def _domain_of(url: str) -> str:

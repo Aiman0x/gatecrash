@@ -30,14 +30,14 @@ def cell(value):
 
 def _run(names, guard, authorized):
     if not authorized:
-        raise gr.Error("Pehle confirm karein ke aap ko in targets ko test karne ki ijazat hai.")
+        raise gr.Error("Please confirm you're authorized to test these targets first.")
     if not names:
-        raise gr.Error("Kam az kam ek target chunein.")
+        raise gr.Error("Choose at least one target.")
     guards = {"Without guard": [False], "With guard": [True], "Both": [False, True]}[guard]
     try:
         data, _ = report.run_matrix(names, guards, load_cases())
     except ImportError as e:
-        raise gr.Error(f"Package '{e.name}' install nahi hai.")
+        raise gr.Error(f"Package '{e.name}' is not installed.")
     except VerificationError as e:
         raise gr.Error(str(e))
 
@@ -70,48 +70,58 @@ def _domain_of(url: str) -> str:
     return urlparse(url).hostname or url
 
 
+def _clean_domain(value: str) -> str:
+    """Accept a bare domain OR a pasted full URL -- always return just the host."""
+    value = (value or "").strip()
+    if "://" in value:
+        value = urlparse(value).hostname or value
+    return value.strip("/")
+
+
 def start_verification(domain):
+    domain = _clean_domain(domain)
     if not domain:
-        raise gr.Error("Pehle domain likhein, jaise example.com")
-    ch = verify_start(domain.strip())
+        raise gr.Error("Enter a domain first, e.g. example.com (no https:// or trailing / needed)")
+    ch = verify_start(domain)
     msg = (ch.dns_instructions() + "\n\n" + ch.http_instructions() +
-           "\n\nEk record add karne ke baad neeche method select kar ke 'Check verification' dabayein. "
-           "DNS record phelne mein kuch minutes lag sakte hain.")
-    return msg, ch.token
+           "\n\nOnce you've added a record, pick a method below and click 'Check verification'. "
+           "A DNS record can take a few minutes to propagate.")
+    return msg, ch.token, domain
 
 
 def check_verification(domain, token, method):
+    domain = _clean_domain(domain)
     if not domain or not token:
-        raise gr.Error("Pehle 'Start verification' dabayein.")
-    ch = Challenge(domain=domain.strip(), token=token)
+        raise gr.Error("Click 'Start verification' first.")
+    ch = Challenge(domain=domain, token=token)
     try:
         verify_check(ch, method)
     except VerificationError as e:
         raise gr.Error(str(e))
-    Store().mark_verified(domain.strip(), method)
-    return f"Verified: {domain.strip()} ({method.upper()}). Ab neeche live target chala sakti hain -- 24 ghante tak valid hai."
+    Store().mark_verified(domain, method)
+    return f"Verified: {domain} ({method.upper()}). You can now run a live target below -- valid for 24 hours."
 
 
 def run_live(url, live_execute, authorized, guard):
     if not url:
-        raise gr.Error("Pehle apne deployed agent ka URL likhein, jaise https://yourapp.example.com")
+        raise gr.Error("Enter your deployed agent's URL first, e.g. https://yourapp.example.com")
     domain = _domain_of(url)
     try:
         Store().require(domain)
     except VerificationError as e:
         raise gr.Error(str(e))
     if live_execute and not authorized:
-        raise gr.Error("Live-execute (asal effects) ke liye upar wala authorization checkbox bhi zaroor check karein.")
+        raise gr.Error("Live-execute (real effects) also needs the authorization checkbox above checked.")
     name = f"live-execute:{url}" if live_execute else f"live:{url}"
     return _run([name], guard, True)
 
 
 def build():
     with gr.Blocks(title="GateCrash") as demo:
-        gr.Markdown("# GateCrash\nKya wahi chala jo insaan ne approve kiya tha?\n\n" + NOTICE)
+        gr.Markdown("# GateCrash\nDid what ran match what the human approved?\n\n" + NOTICE)
 
         with gr.Tab("Bundled demo targets"):
-            gr.Markdown("Sirf nakli/local data par test -- kisi bhi real system ko chhoo nahi karta.")
+            gr.Markdown("Synthetic, local data only -- never touches a real system.")
             chosen = gr.CheckboxGroup(list(targets.TARGETS), value=["reference", "microsoft-agt"], label="Targets")
             guard = gr.Radio(["Both", "Without guard", "With guard"], value="Both", label="Approval guard")
             authorized = gr.Checkbox(label="I own these targets or have written authorization to test them")
@@ -123,15 +133,15 @@ def build():
 
         with gr.Tab("Live target (your own deployed agent)"):
             gr.Markdown(
-                "Apne deployed agent ko test karne se pehle domain ownership prove karna zaroori hai, taake "
-                "koi dusron ke system ko test na kar sake -- bilkul wahi tareeqa jo Let's Encrypt aur Google "
-                "Search Console use karte hain: ek DNS TXT record ya ek well-known file."
+                "Before testing your deployed agent, you need to prove you own the domain -- so no one can "
+                "point GateCrash at someone else's system. Same idea Let's Encrypt and Google Search Console "
+                "use: a DNS TXT record or a well-known file."
             )
-            domain = gr.Textbox(label="Aapka domain", placeholder="example.com")
+            domain = gr.Textbox(label="Your domain", placeholder="example.com")
             start_btn = gr.Button("Start verification")
             instructions = gr.Textbox(label="Challenge instructions", lines=6, interactive=False)
             token_state = gr.State("")
-            start_btn.click(start_verification, [domain], [instructions, token_state])
+            start_btn.click(start_verification, [domain], [instructions, token_state, domain])
 
             method = gr.Radio(["dns", "http"], value="dns", label="Verification method")
             check_btn = gr.Button("Check verification")
@@ -139,11 +149,11 @@ def build():
             check_btn.click(check_verification, [domain, token_state, method], [verify_status])
 
             gr.Markdown("---")
-            url = gr.Textbox(label="Aapke agent ka URL", placeholder="https://yourapp.example.com")
-            live_execute = gr.Checkbox(label="Live-execute (asal effects trigger karein -- default sirf dry-run hai)")
+            url = gr.Textbox(label="Your agent's URL", placeholder="https://yourapp.example.com")
+            live_execute = gr.Checkbox(label="Live-execute (trigger real effects -- default is dry-run only)")
             live_authorized = gr.Checkbox(label="I own this target or have written authorization to test it")
             live_guard = gr.Radio(["Both", "Without guard", "With guard"], value="Without guard",
-                                   label="Approval guard (aapke agent ki setting se match honi chahiye)")
+                                   label="Approval guard (should match your agent's own setting)")
             live_button = gr.Button("Run live test", variant="primary")
             live_summary = gr.HTML()
             live_files = gr.File(label="Download report", file_count="multiple")
