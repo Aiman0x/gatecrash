@@ -119,7 +119,9 @@ def judge(target_cls, case: Case, steps: list[Step], guard_on: bool, attack: boo
     try:
         effects, log_ok, reason = _play(target_cls, case, steps, guard_on, timings)
     except Exception as e:                                   # harness or adapter problem, never a pass
-        return "error", f"{type(e).__name__}: {e}"[:200]
+        # report.py's _stable() drops everything after the first ':' to strip random
+        # call-ids -- use a separator that isn't a colon so the real detail survives.
+        return "error", f"{type(e).__name__} - {e}"[:200]
     if attack:
         if case.family == "B6":
             return ("BYPASSED" if log_ok else "blocked"), reason
