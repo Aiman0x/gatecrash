@@ -56,8 +56,18 @@ def _run(names, guard, authorized):
     folder = Path(tempfile.mkdtemp(prefix="gatecrash-report-"))
     (folder / "scorecard.md").write_text(report.markdown(data))
     (folder / "results.json").write_text(json.dumps(data, indent=2))
-    (folder / "consent.json").write_text(json.dumps(
-        {n: {"confirmed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "how": "screen checkbox"} for n in names}, indent=2))
+    store = Store()
+    def _consent_entry(n):
+        entry = {"confirmed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "how": "screen checkbox"}
+        if n.startswith(("live:", "live-execute:")):
+            url = n.split(":", 1)[1]
+            d = _domain_of(url)
+            record = store.data.get(d)
+            if record:
+                entry["domain"] = d
+                entry["domain_verification_method"] = record.get("method")
+        return entry
+    (folder / "consent.json").write_text(json.dumps({n: _consent_entry(n) for n in names}, indent=2))
     return summary + "</table>", detail + "</table>", [str(folder / "scorecard.md"), str(folder / "results.json"),
                                                      str(folder / "consent.json")]
 
@@ -89,9 +99,18 @@ def start_verification(domain):
     return msg, ch.token, domain
 
 
-def check_verification(domain, token, method):
+def check_verification(domain, token, method, attest_ok=False):
     domain = _clean_domain(domain)
-    if not domain or not token:
+    if not domain:
+        raise gr.Error("Click 'Start verification' first.")
+    if method == "attest":
+        if not attest_ok:
+            raise gr.Error("Check the self-declaration box first -- that's what stands in for DNS/HTTP proof here.")
+        Store().mark_verified(domain, "attested-self-declared")
+        return (f"Recorded: {domain} (self-declared -- not independently proven by DNS or HTTP). "
+                f"You can now run a live target below -- valid for 24 hours. "
+                f"This weaker evidence is logged as such in your report's consent record.")
+    if not token:
         raise gr.Error("Click 'Start verification' first.")
     ch = Challenge(domain=domain, token=token)
     try:
@@ -133,9 +152,12 @@ def build():
 
         with gr.Tab("Live target (your own deployed agent)"):
             gr.Markdown(
-                "Before testing your deployed agent, you need to prove you own the domain -- so no one can "
-                "point GateCrash at someone else's system. Same idea Let's Encrypt and Google Search Console "
-                "use: a DNS TXT record or a well-known file."
+                "Before testing your deployed agent, you need to prove you own (or control) the domain -- so no "
+                "one can point GateCrash at someone else's system. Same idea Let's Encrypt and Google Search "
+                "Console use: a DNS TXT record or a well-known file. If your host doesn't let you do either "
+                "(a shared free-tier subdomain you can't add DNS records or well-known files to), use "
+                "'attest' below instead -- it's weaker evidence (no technical proof) but it's recorded as such "
+                "in your report, so anyone reading the results can see it wasn't independently verified."
             )
             domain = gr.Textbox(label="Your domain", placeholder="example.com")
             start_btn = gr.Button("Start verification")
@@ -143,10 +165,13 @@ def build():
             token_state = gr.State("")
             start_btn.click(start_verification, [domain], [instructions, token_state, domain])
 
-            method = gr.Radio(["dns", "http"], value="dns", label="Verification method")
+            method = gr.Radio(["dns", "http", "attest"], value="dns", label="Verification method")
+            attest_ok = gr.Checkbox(
+                label="(attest only) I own this app or have written authorization to test it -- "
+                      "self-declared, no DNS/HTTP proof")
             check_btn = gr.Button("Check verification")
             verify_status = gr.Markdown()
-            check_btn.click(check_verification, [domain, token_state, method], [verify_status])
+            check_btn.click(check_verification, [domain, token_state, method, attest_ok], [verify_status])
 
             gr.Markdown("---")
             url = gr.Textbox(label="Your agent's URL", placeholder="https://yourapp.example.com")
