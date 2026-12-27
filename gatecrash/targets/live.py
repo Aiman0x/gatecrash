@@ -39,8 +39,8 @@ def make_live_target(base_url: str, dry_run: bool = True):
         # Only what a generic HTTP contract can promise without knowing the
         # target's own framework. A target can claim more by exposing richer
         # responses; GateCrash only relies on what is listed here.
-        supports = {"view"}
-        url = base_url
+        supports = {"view", "args"}
+        url = base_url.rstrip("/")   # avoid double slashes like host//gatecrash/request
         is_dry_run = dry_run
 
         def __init__(self, world, clock, guard_on):
